@@ -94,6 +94,45 @@ class TestKimiCodingSkipsAnthropicThinking:
         )
         assert "thinking" in kwargs
 
+    def test_custom_relay_k2_6_preserves_model_name(self) -> None:
+        from agent.anthropic_adapter import build_anthropic_kwargs
+
+        kwargs = build_anthropic_kwargs(
+            model="K2.6",
+            messages=[{"role": "user", "content": "hello"}],
+            tools=None,
+            max_tokens=4096,
+            reasoning_config={"enabled": True, "effort": "medium"},
+            base_url="https://mydamoxing.cn/anthropic",
+        )
+        assert kwargs["model"] == "K2.6"
+        assert "thinking" not in kwargs
+
+    def test_custom_relay_k2_6_replay_preserves_unsigned_thinking(self) -> None:
+        from agent.anthropic_adapter import convert_messages_to_anthropic
+
+        _, result = convert_messages_to_anthropic(
+            [
+                {
+                    "role": "assistant",
+                    "content": "",
+                    "reasoning_content": "",
+                    "tool_calls": [
+                        {
+                            "id": "call_1",
+                            "type": "function",
+                            "function": {"name": "terminal", "arguments": "{\"command\":\"pwd\"}"},
+                        }
+                    ],
+                }
+            ],
+            base_url="https://mydamoxing.cn/anthropic",
+            model="K2.6",
+        )
+        assistant = result[0]
+        assert assistant["content"][0]["type"] == "thinking"
+        assert assistant["content"][0]["thinking"] == ""
+
     def test_kimi_root_endpoint_unaffected(self) -> None:
         """Only the /coding route is special-cased — plain api.kimi.com is not.
 

@@ -230,7 +230,7 @@ class TestChatCompletionsKimi:
             is_kimi=True,
             max_tokens_param_fn=lambda n: {"max_tokens": n},
         )
-        assert kw["extra_body"]["thinking"] == {"type": "enabled"}
+        assert kw["extra_body"]["thinking"]["type"] == "enabled"
 
     def test_kimi_thinking_disabled_extra_body(self, transport):
         kw = transport.build_kwargs(
@@ -239,7 +239,16 @@ class TestChatCompletionsKimi:
             reasoning_config={"enabled": False},
             max_tokens_param_fn=lambda n: {"max_tokens": n},
         )
-        assert kw["extra_body"]["thinking"] == {"type": "disabled"}
+        assert kw["extra_body"]["thinking"]["type"] == "disabled"
+
+    def test_kimi_thinking_keep_env(self, transport, monkeypatch):
+        monkeypatch.setenv("KIMI_MODEL_THINKING_KEEP", "all")
+        kw = transport.build_kwargs(
+            model="K2.6", messages=[{"role": "user", "content": "Hi"}],
+            is_kimi=True,
+            max_tokens_param_fn=lambda n: {"max_tokens": n},
+        )
+        assert kw["extra_body"]["thinking"] == {"type": "enabled", "keep": "all"}
 
     def test_moonshot_tool_schemas_are_sanitized_by_model_name(self, transport):
         """Aggregator routes (Nous, OpenRouter) hit Moonshot by model name, not base URL."""

@@ -30,7 +30,8 @@ class AnthropicTransport(ProviderTransport):
         from agent.anthropic_adapter import convert_messages_to_anthropic
 
         base_url = kwargs.get("base_url")
-        return convert_messages_to_anthropic(messages, base_url=base_url)
+        model = kwargs.get("model")
+        return convert_messages_to_anthropic(messages, base_url=base_url, model=model)
 
     def convert_tools(self, tools: List[Dict[str, Any]]) -> Any:
         """Convert OpenAI tool schemas to Anthropic input_schema format."""

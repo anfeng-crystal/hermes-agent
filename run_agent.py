@@ -100,6 +100,7 @@ from agent.context_compressor import ContextCompressor
 from agent.subdirectory_hints import SubdirectoryHintTracker
 from agent.prompt_caching import apply_anthropic_cache_control
 from agent.prompt_builder import build_skills_system_prompt, build_context_files_prompt, build_environment_hints, load_soul_md, TOOL_USE_ENFORCEMENT_GUIDANCE, TOOL_USE_ENFORCEMENT_MODELS, GOOGLE_MODEL_OPERATIONAL_GUIDANCE, OPENAI_MODEL_EXECUTION_GUIDANCE
+from agent.moonshot_schema import is_moonshot_model
 from agent.usage_pricing import estimate_usage_cost, normalize_usage
 from agent.codex_responses_adapter import (
     _derive_responses_function_call_id as _codex_derive_responses_function_call_id,
@@ -7342,6 +7343,8 @@ class AIAgent:
             "zai", "bedrock",
         }:
             return True
+        if (getattr(self, "provider", "") or "").lower() == "custom" and is_moonshot_model(self.model):
+            return True
         base = (getattr(self, "base_url", "") or "").lower()
         return (
             "dashscope" in base
@@ -7498,7 +7501,9 @@ class AIAgent:
         _is_nous = "nousresearch" in self._base_url_lower
         _is_nvidia = "integrate.api.nvidia.com" in self._base_url_lower
         _is_kimi = (
-            base_url_host_matches(self.base_url, "api.kimi.com")
+            self.provider in {"kimi-coding", "kimi-coding-cn"}
+            or (self.provider == "custom" and is_moonshot_model(self.model))
+            or base_url_host_matches(self.base_url, "api.kimi.com")
             or base_url_host_matches(self.base_url, "moonshot.ai")
             or base_url_host_matches(self.base_url, "moonshot.cn")
         )
@@ -7818,6 +7823,7 @@ class AIAgent:
         """
         return (
             self.provider in {"kimi-coding", "kimi-coding-cn"}
+            or (self.provider == "custom" and is_moonshot_model(self.model))
             or base_url_host_matches(self.base_url, "api.kimi.com")
             or base_url_host_matches(self.base_url, "moonshot.ai")
             or base_url_host_matches(self.base_url, "moonshot.cn")

@@ -10,6 +10,7 @@ reasoning configuration, temperature handling, and extra_body assembly.
 """
 
 import copy
+import os
 from typing import Any, Dict, List, Optional
 
 from agent.moonshot_schema import is_moonshot_model, sanitize_moonshot_tools
@@ -239,6 +240,9 @@ class ChatCompletionsTransport(ProviderTransport):
             extra_body["thinking"] = {
                 "type": "enabled" if _kimi_thinking_enabled else "disabled",
             }
+            _kimi_keep = (os.getenv("KIMI_MODEL_THINKING_KEEP") or "").strip()
+            if _kimi_keep:
+                extra_body["thinking"]["keep"] = _kimi_keep
 
         # Reasoning
         if params.get("supports_reasoning", False):
@@ -280,6 +284,17 @@ class ChatCompletionsTransport(ProviderTransport):
         # Merge any pre-built extra_body additions
         additions = params.get("extra_body_additions")
         if additions:
+            thinking_additions = additions.get("thinking")
+            if isinstance(thinking_additions, dict):
+                current_thinking = extra_body.get("thinking")
+                if isinstance(current_thinking, dict):
+                    merged_thinking = dict(current_thinking)
+                    merged_thinking.update(thinking_additions)
+                    extra_body["thinking"] = merged_thinking
+                    additions = {
+                        key: value for key, value in additions.items()
+                        if key != "thinking"
+                    }
             extra_body.update(additions)
 
         if extra_body:

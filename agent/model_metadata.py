@@ -195,6 +195,8 @@ DEFAULT_CONTEXT_LENGTHS = {
     "grok": 131072,             # catch-all (grok-beta, unknown grok-*)
     # Kimi
     "kimi": 262144,
+    "k2.6-code-preview": 200000,
+    "k2.6": 200000,
     # Nemotron — NVIDIA's open-weights series (128K context across all sizes)
     "nemotron": 131072,
     # Arcee
@@ -231,6 +233,16 @@ _CONTEXT_LENGTH_KEYS = (
     "n_ctx",
     "ctx_size",
 )
+
+
+def _lookup_default_context_length(model: str) -> Optional[int]:
+    model_lower = model.lower()
+    for default_model, length in sorted(
+        DEFAULT_CONTEXT_LENGTHS.items(), key=lambda x: len(x[0]), reverse=True
+    ):
+        if default_model in model_lower:
+            return length
+    return None
 
 _MAX_COMPLETION_KEYS = (
     "max_completion_tokens",
@@ -1300,6 +1312,9 @@ def get_model_context_length(
             context_length = matched.get("context_length")
             if isinstance(context_length, int):
                 return context_length
+        default_ctx = _lookup_default_context_length(model)
+        if default_ctx:
+            return default_ctx
         if not _is_known_provider_base_url(base_url):
             # 3. Try querying local server directly
             if is_local_endpoint(base_url):
@@ -1378,12 +1393,9 @@ def get_model_context_length(
     # Only check `default_model in model` (is the key a substring of the input).
     # The reverse (`model in default_model`) causes shorter names like
     # "claude-sonnet-4" to incorrectly match "claude-sonnet-4-6" and return 1M.
-    model_lower = model.lower()
-    for default_model, length in sorted(
-        DEFAULT_CONTEXT_LENGTHS.items(), key=lambda x: len(x[0]), reverse=True
-    ):
-        if default_model in model_lower:
-            return length
+    default_ctx = _lookup_default_context_length(model)
+    if default_ctx:
+        return default_ctx
 
     # 9. Query local server as last resort
     if base_url and is_local_endpoint(base_url):

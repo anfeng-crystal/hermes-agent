@@ -199,6 +199,10 @@ class TestDefaultContextLengths:
     def test_dict_is_not_empty(self):
         assert len(DEFAULT_CONTEXT_LENGTHS) >= 10
 
+    def test_k2_6_aliases_have_200k_defaults(self):
+        assert DEFAULT_CONTEXT_LENGTHS["k2.6"] == 200000
+        assert DEFAULT_CONTEXT_LENGTHS["k2.6-code-preview"] == 200000
+
 
 # =========================================================================
 # Codex OAuth context-window resolution (provider="openai-codex")
@@ -514,6 +518,21 @@ class TestGetModelContextLength:
         )
 
         assert result == CONTEXT_PROBE_TIERS[0]
+
+    @patch("agent.model_metadata.fetch_model_metadata")
+    @patch("agent.model_metadata.fetch_endpoint_model_metadata")
+    def test_custom_endpoint_without_metadata_uses_k2_6_default(self, mock_endpoint_fetch, mock_fetch):
+        mock_fetch.return_value = {}
+        mock_endpoint_fetch.return_value = {}
+
+        result = get_model_context_length(
+            "K2.6-code-preview",
+            base_url="https://mydamoxing.cn/v1",
+            api_key="test-key",
+            provider="custom",
+        )
+
+        assert result == 200000
 
     @patch("agent.model_metadata.fetch_model_metadata")
     @patch("agent.model_metadata.fetch_endpoint_model_metadata")

@@ -18,6 +18,7 @@ import platform
 import subprocess
 from pathlib import Path
 
+from agent.moonshot_schema import is_moonshot_model
 from hermes_constants import get_hermes_home
 from typing import Any, Dict, List, Optional, Tuple
 from utils import normalize_proxy_env_vars
@@ -334,6 +335,33 @@ def _is_kimi_coding_endpoint(base_url: str | None) -> bool:
     if not normalized:
         return False
     return normalized.rstrip("/").lower().startswith("https://api.kimi.com/coding")
+
+
+def _is_kimi_compatible_anthropic_endpoint(
+    base_url: str | None, model: str | None = None
+) -> bool:
+    """Return True for Anthropic-compatible Kimi relay endpoints.
+
+    Official ``api.kimi.com/coding`` is the canonical path. Some third-party
+    relays expose the Anthropic Messages API while routing bare model aliases
+    like ``K2.6`` to Kimi under the hood; those need the same message-history
+    treatment and must preserve dots in the model slug.
+    """
+    if _is_kimi_coding_endpoint(base_url):
+        return True
+    normalized = _normalize_base_url_text(base_url)
+    if not normalized or not model:
+        return False
+    lowered = normalized.rstrip("/").lower()
+    if "anthropic.com" in lowered:
+        return False
+    if lowered.startswith("https://api.kimi.com"):
+        return False
+    if lowered.startswith("https://api.moonshot.ai"):
+        return False
+    if lowered.startswith("https://api.moonshot.cn"):
+        return False
+    return is_moonshot_model(model)
 
 
 def _requires_bearer_auth(base_url: str | None) -> bool:
@@ -1195,6 +1223,7 @@ def _convert_content_to_anthropic(content: Any) -> Any:
 def convert_messages_to_anthropic(
     messages: List[Dict],
     base_url: str | None = None,
+    model: str | None = None,
 ) -> Tuple[Optional[Any], List[Dict]]:
     """Convert OpenAI-format messages to Anthropic format.
 
@@ -1434,7 +1463,7 @@ def convert_messages_to_anthropic(
     #    cache markers can interfere with signature validation.
     _THINKING_TYPES = frozenset(("thinking", "redacted_thinking"))
     _is_third_party = _is_third_party_anthropic_endpoint(base_url)
-    _is_kimi = _is_kimi_coding_endpoint(base_url)
+    _is_kimi = _is_kimi_compatible_anthropic_endpoint(base_url, model=model)
 
     last_assistant_idx = None
     for i in range(len(result) - 1, -1, -1):
@@ -1557,9 +1586,16 @@ def build_anthropic_kwargs(
     Currently only supported on native Anthropic endpoints (not third-party
     compatible ones).
     """
-    system, anthropic_messages = convert_messages_to_anthropic(messages, base_url=base_url)
+    raw_model = model
+    system, anthropic_messages = convert_messages_to_anthropic(
+        messages,
+        base_url=base_url,
+        model=raw_model,
+    )
     anthropic_tools = convert_tools_to_anthropic(tools) if tools else []
 
+    if _is_kimi_compatible_anthropic_endpoint(base_url, model=raw_model):
+        preserve_dots = True
     model = normalize_model_name(model, preserve_dots=preserve_dots)
     # effective_max_tokens = output cap for this call (≠ total context window)
     # Use the resolver helper so non-positive values (negative ints,
@@ -1663,7 +1699,7 @@ def build_anthropic_kwargs(
     # silently hides reasoning text that Hermes surfaces in its CLI. We
     # request "summarized" so the reasoning blocks stay populated — matching
     # 4.6 behavior and preserving the activity-feed UX during long tool runs.
-    _is_kimi_coding = _is_kimi_coding_endpoint(base_url)
+    _is_kimi_coding = _is_kimi_compatible_anthropic_endpoint(base_url, model=raw_model)
     if reasoning_config and isinstance(reasoning_config, dict) and not _is_kimi_coding:
         if reasoning_config.get("enabled") is not False and "haiku" not in model.lower():
             effort = str(reasoning_config.get("effort", "medium")).lower()
@@ -1711,5 +1747,4 @@ def build_anthropic_kwargs(
         kwargs["extra_headers"] = {"anthropic-beta": ",".join(betas)}
 
     return kwargs
-
 

@@ -1141,7 +1141,7 @@ class TestBuildApiKwargs:
 
         kwargs = agent._build_api_kwargs(messages)
 
-        assert kwargs["extra_body"]["thinking"] == {"type": "enabled"}
+        assert kwargs["extra_body"]["thinking"]["type"] == "enabled"
 
     def test_kimi_coding_endpoint_disables_thinking(self, agent):
         """When reasoning_config.enabled=False, thinking should be disabled
@@ -1155,7 +1155,7 @@ class TestBuildApiKwargs:
 
         kwargs = agent._build_api_kwargs(messages)
 
-        assert kwargs["extra_body"]["thinking"] == {"type": "disabled"}
+        assert kwargs["extra_body"]["thinking"]["type"] == "disabled"
         assert "reasoning_effort" not in kwargs
 
     def test_moonshot_endpoint_sends_max_tokens_and_reasoning(self, agent):
@@ -1169,7 +1169,7 @@ class TestBuildApiKwargs:
 
         assert kwargs["max_tokens"] == 32000
         assert kwargs["reasoning_effort"] == "medium"
-        assert kwargs["extra_body"]["thinking"] == {"type": "enabled"}
+        assert kwargs["extra_body"]["thinking"]["type"] == "enabled"
 
     def test_moonshot_cn_endpoint_sends_max_tokens_and_reasoning(self, agent):
         """api.moonshot.cn (China endpoint) should get the same params."""
@@ -1182,7 +1182,21 @@ class TestBuildApiKwargs:
 
         assert kwargs["max_tokens"] == 32000
         assert kwargs["reasoning_effort"] == "medium"
-        assert kwargs["extra_body"]["thinking"] == {"type": "enabled"}
+        assert kwargs["extra_body"]["thinking"]["type"] == "enabled"
+
+    def test_custom_relay_exact_k2_6_keeps_model_thinking(self, agent, monkeypatch):
+        monkeypatch.setenv("KIMI_MODEL_THINKING_KEEP", "all")
+        agent.provider = "custom"
+        agent.base_url = "https://mydamoxing.cn/v1"
+        agent._base_url_lower = agent.base_url.lower()
+        agent.model = "K2.6"
+        messages = [{"role": "user", "content": "hi"}]
+
+        kwargs = agent._build_api_kwargs(messages)
+
+        assert kwargs["max_tokens"] == 32000
+        assert kwargs["reasoning_effort"] == "medium"
+        assert kwargs["extra_body"]["thinking"] == {"type": "enabled", "keep": "all"}
 
     def test_provider_preferences_injected(self, agent):
         agent.base_url = "https://openrouter.ai/api/v1"
@@ -4494,6 +4508,33 @@ class TestReasoningReplayForStrictProviders:
         assert replayed_assistant["tool_calls"][0]["function"]["name"] == "terminal"
         assert "reasoning_content" in replayed_assistant
         assert replayed_assistant["reasoning_content"] == ""
+
+    def test_custom_relay_k2_6_tool_replay_includes_empty_reasoning_content(self, agent):
+        self._setup_agent(agent)
+        agent.base_url = "https://mydamoxing.cn/v1"
+        agent._base_url_lower = agent.base_url.lower()
+        agent.provider = "custom"
+        agent.model = "K2.6"
+
+        prior_assistant = {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+                {
+                    "id": "c1",
+                    "type": "function",
+                    "function": {"name": "terminal", "arguments": "{\"command\":\"date\"}"},
+                }
+            ],
+        }
+        api_msg = {
+            "role": "assistant",
+            "content": prior_assistant["content"],
+            "tool_calls": prior_assistant["tool_calls"],
+        }
+        agent._copy_reasoning_content_for_api(prior_assistant, api_msg)
+
+        assert api_msg["reasoning_content"] == ""
 
     def test_explicit_reasoning_content_beats_normalized_reasoning_on_replay(self, agent):
         self._setup_agent(agent)

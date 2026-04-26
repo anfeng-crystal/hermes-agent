@@ -27,6 +27,8 @@ class TestMoonshotModelDetection:
     @pytest.mark.parametrize(
         "model",
         [
+            "K2.6",
+            "K2.6-code-preview",
             "kimi-k2.6",
             "kimi-k2-thinking",
             "moonshotai/Kimi-K2.6",
@@ -52,6 +54,13 @@ class TestMoonshotModelDetection:
     )
     def test_negative_matches(self, model):
         assert is_moonshot_model(model) is False
+
+    def test_k2_6_alias_requires_opt_in_env(self, monkeypatch):
+        monkeypatch.delenv("KIMI_MODEL_THINKING_KEEP", raising=False)
+        assert is_moonshot_model("kmeK2.6") is False
+
+        monkeypatch.setenv("KIMI_MODEL_THINKING_KEEP", "all")
+        assert is_moonshot_model("kmeK2.6") is True
 
 
 class TestMissingTypeFilled:

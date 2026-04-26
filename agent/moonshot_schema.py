@@ -24,6 +24,7 @@ applies at MCP registration time for all providers.
 from __future__ import annotations
 
 import copy
+import os
 from typing import Any, Dict, List
 
 # Keys whose values are maps of name → schema (not schemas themselves).
@@ -182,7 +183,9 @@ def is_moonshot_model(model: str | None) -> bool:
     bare = model.strip().lower()
     # Last path segment (covers aggregator-prefixed slugs)
     tail = bare.rsplit("/", 1)[-1]
-    if tail.startswith("kimi-") or tail == "kimi":
+    if tail.startswith("kimi-") or tail in {"kimi", "k2.6", "k2.6-code-preview"}:
+        return True
+    if os.getenv("KIMI_MODEL_THINKING_KEEP") and "k2.6" in tail:
         return True
     # Vendor-prefixed forms commonly used on aggregators
     if "moonshot" in bare or "/kimi" in bare or bare.startswith("kimi"):
