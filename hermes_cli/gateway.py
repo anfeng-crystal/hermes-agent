@@ -4191,9 +4191,17 @@ def launchd_stop():
     print("✓ Service stopped")
 
 
-def _wait_for_gateway_exit(timeout: float = 10.0, force_after: float | None = 5.0) -> bool:
+def _wait_for_gateway_exit(
+    timeout: float = 10.0, force_after: float | None = 5.0, *, quiet: bool = False
+) -> bool:
     """Wait up to ``timeout`` s for the gateway (by gateway.pid, not launchd labels, so multiple
-    HERMES_HOMEs work) to exit; SIGKILL it after ``force_after`` s of graceful waiting."""
+    HERMES_HOMEs work) to exit; SIGKILL it after ``force_after`` s of graceful waiting.
+
+    ``quiet`` drops both "this did not work" prints for callers taking a courtesy head-start
+    only. A caller passing ``force_after=None`` cannot escalate, so its "still running after
+    Ns -- restart may fail" line reports a budget it deliberately did not size for the drain;
+    the caller owns the failure accounting (see ``_run_pending_fleet_restart``).
+    """
     from gateway.status import get_process_start_time, get_running_pid
     deadline = time.monotonic() + timeout
     force_deadline = (time.monotonic() + force_after) if force_after is not None else None
@@ -4208,7 +4216,8 @@ def _wait_for_gateway_exit(timeout: float = 10.0, force_after: float | None = 5.
             # Grace period expired — force-kill the specific PID.
             try:
                 terminate_pid(pid, force=True, expected_start_time=get_process_start_time(pid))
-                print(f"⚠ Gateway PID {pid} did not exit gracefully; sent SIGKILL")
+                if not quiet:
+                    print(f"⚠ Gateway PID {pid} did not exit gracefully; sent SIGKILL")
             except (ProcessLookupError, PermissionError, OSError):
                 return True  # Already gone or we can't touch it.
             force_sent = True
@@ -4218,7 +4227,8 @@ def _wait_for_gateway_exit(timeout: float = 10.0, force_after: float | None = 5.
     # Timed out even after force-kill.
     remaining_pid = get_running_pid()
     if remaining_pid is not None:
-        print(f"⚠ Gateway PID {remaining_pid} still running after {timeout}s — restart may fail")
+        if not quiet:
+            print(f"⚠ Gateway PID {remaining_pid} still running after {timeout}s — restart may fail")
         return False
     return True
 

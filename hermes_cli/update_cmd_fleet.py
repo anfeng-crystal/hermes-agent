@@ -392,7 +392,13 @@ def _run_pending_fleet_restart() -> bool:
             if leftover:
                 with _best_effort('Pending fleet restart: PID stop failed: %s'):
                     kill_gateway_processes(all_profiles=True)
-                    _wait_for_gateway_exit(timeout=5.0, force_after=None)
+                    # Courtesy head-start only: ``force_after=None`` never escalates and the
+                    # supervisor branch below owns the restart, so a drain that outlives this
+                    # probe -- the configured budget is ``restart_drain_timeout`` +
+                    # ``restart_after_turn_timeout``, minutes in a tuned install -- must not
+                    # print "restart may fail". That line reported a budget this call never
+                    # sized, on restarts that then succeeded.
+                    _wait_for_gateway_exit(timeout=5.0, force_after=None, quiet=True)
         # --- Systemd services (Linux) --- Discover all hermes-gateway* units (default + profiles) plus
         # hermes-serve* units (the Desktop app's backend, #83438).
         if systemd_listings is not None:

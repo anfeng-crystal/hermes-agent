@@ -486,6 +486,51 @@ class TestWaitForGatewayExit:
         gateway._wait_for_gateway_exit(timeout=10.0, force_after=5.0)
         assert (42, True) in kills
 
+    def test_timeout_diagnostic_is_opt_out_for_a_courtesy_head_start(self, monkeypatch, capsys):
+        """``quiet`` drops the timeout line without changing the wait or its result.
+
+        The update's catch-up restart passes ``force_after=None`` (no escalation) and discards
+        the result, so its 5s probe can never outlast a real drain — the CLI's own budget is
+        ``restart_drain_timeout`` + ``restart_after_turn_timeout``, minutes in a tuned install.
+        The line is therefore a false alarm there, and only there: the default stays loud.
+        """
+        counter = [0]
+
+        def fake_monotonic():
+            counter[0] += 1
+            return counter[0] * 2.0
+
+        monkeypatch.setattr("time.monotonic", fake_monotonic)
+        monkeypatch.setattr("time.sleep", lambda _: None)
+        monkeypatch.setattr("gateway.status.get_running_pid", lambda: 42)
+
+        assert gateway._wait_for_gateway_exit(timeout=5.0, force_after=None) is False
+        assert "still running after 5.0s" in capsys.readouterr().out
+
+        counter[0] = 0
+        assert gateway._wait_for_gateway_exit(timeout=5.0, force_after=None, quiet=True) is False
+        assert "still running after" not in capsys.readouterr().out
+
+    def test_quiet_also_drops_the_sigkill_diagnostic(self, monkeypatch, capsys):
+        """Both "this did not work" prints are diagnostics, so ``quiet`` drops them together."""
+
+        counter = [0]
+
+        def fake_monotonic():
+            counter[0] += 1
+            return counter[0] * 2.0
+
+        kills = []
+
+        monkeypatch.setattr("time.monotonic", fake_monotonic)
+        monkeypatch.setattr("time.sleep", lambda _: None)
+        monkeypatch.setattr("gateway.status.get_running_pid", lambda: 42)
+        monkeypatch.setattr("gateway.status.get_process_start_time", lambda pid: 1.0)
+        monkeypatch.setattr(gateway, "terminate_pid", lambda pid, force=False, **kw: kills.append(pid))
+
+        assert gateway._wait_for_gateway_exit(timeout=10.0, force_after=1.0, quiet=True) is False
+        assert kills == [42]
+        assert "did not exit gracefully" not in capsys.readouterr().out
 
     def test_kill_gateway_processes_force_uses_helper(self, monkeypatch):
         calls = []
