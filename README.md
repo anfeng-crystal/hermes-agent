@@ -4,6 +4,10 @@
 
 # Hermes Agent ☤
 
+> **Fork 说明 / Fork note**  
+> 本仓库派生自 [NousResearch/hermes-agent](https://github.com/NousResearch/hermes-agent)，保留用于验证的兼容性和运行问题修复分支。下方快速安装命令指向上游，不会安装这里的修复分支；需要验证某项修复时，先确认[对应分支](https://github.com/anfeng-crystal/hermes-agent/branches)和提交。普通安装及正式发布请以上游为准。  
+> This fork keeps topic branches for compatibility and runtime fixes. The quick installer below targets upstream, not this fork’s branches.
+
 <p align="center">
   <a href="https://hermes-agent.nousresearch.com/docs/"><img src="https://img.shields.io/badge/Docs-hermes--agent.nousresearch.com-FFD700?style=for-the-badge" alt="Documentation"></a>
   <a href="https://discord.gg/NousResearch"><img src="https://img.shields.io/badge/Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Discord"></a>
